@@ -3,12 +3,16 @@ import { describe, it } from "node:test"
 import { summarize } from "./series"
 import {
   SHARE_SITE_HOST,
+  buildShareCurveGeometry,
   buildSharePayload,
   buildTweetText,
+  downsampleCurve,
   findBestPull,
   intentPostUrl,
+  shareCurveColor,
   shareUrl,
 } from "./share"
+import { SHARE_COLORS } from "./share"
 import type { LedgerTransaction, WalletReport } from "./types"
 
 const WALLET = "5oBE7Mct8cwESsNscGgMFM1NYQsf298y2BjWy5GLUPBM"
@@ -130,5 +134,46 @@ describe("share card and tweet", () => {
     const tweet = buildTweetText(payload)
     assert.match(tweet, /^📉 -\$100\.00 PnL on @Collector_Crypt/m)
     assert.doesNotMatch(tweet, /Best pull/)
+  })
+
+  it("builds a cumulative curve that starts at zero and follows daily PnL", () => {
+    const payload = buildSharePayload(report, summarize(transactions, "UTC"))
+    assert.deepEqual(payload.curve, [0, 1_890_000_000])
+    assert.equal(shareCurveColor(payload.netMicros), SHARE_COLORS.green)
+    const loss = [
+      pack({
+        id: "d1",
+        title: "A",
+        at: "2026-11-10T14:00:00.000Z",
+        spentMicros: 100_000_000,
+        returnedMicros: 0,
+        pnlMicros: -100_000_000,
+      }),
+      pack({
+        id: "d2",
+        title: "B",
+        at: "2026-11-11T14:00:00.000Z",
+        spentMicros: 100_000_000,
+        returnedMicros: 40_000_000,
+        pnlMicros: -60_000_000,
+      }),
+    ]
+    const red = buildSharePayload({ ...report, transactions: loss }, summarize(loss, "UTC"))
+    assert.deepEqual(red.curve, [0, -100_000_000, -160_000_000])
+    assert.equal(shareCurveColor(red.netMicros), SHARE_COLORS.red)
+    const geometry = buildShareCurveGeometry(red.curve)
+    assert.ok(geometry)
+    assert.equal(geometry.points.length, 3)
+    assert.ok(geometry.linePath.startsWith("M"))
+    assert.ok(geometry.areaPath.endsWith("Z"))
+    assert.ok(geometry.points[2].y > geometry.points[0].y)
+  })
+
+  it("keeps the first and last samples when downsampling a long curve", () => {
+    const values = Array.from({ length: 200 }, (_, i) => i * 10)
+    const sampled = downsampleCurve(values, 80)
+    assert.ok(sampled.length <= 80)
+    assert.equal(sampled[0], 0)
+    assert.equal(sampled[sampled.length - 1], 1990)
   })
 })

@@ -20,21 +20,9 @@ async function canvasPng(canvas: HTMLCanvasElement): Promise<Blob> {
   return blob
 }
 
-async function copyPng(canvas: HTMLCanvasElement): Promise<boolean> {
-  if (!navigator.clipboard || typeof ClipboardItem === "undefined") return false
-  try {
-    const blobPromise = canvasPng(canvas)
-    await navigator.clipboard.write([new ClipboardItem({ "image/png": blobPromise })])
-    return true
-  } catch {
-    return false
-  }
-}
-
 export function SharePnl({ payload }: { payload: SharePayload }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [toast, setToast] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -48,21 +36,9 @@ export function SharePnl({ payload }: { payload: SharePayload }) {
     return () => window.clearTimeout(timer)
   }, [toast])
 
-  async function onShare() {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    setBusy(true)
-    const intent = intentPostUrl(buildTweetText(payload))
-    const tab = window.open("about:blank", "_blank")
-    const copied = await copyPng(canvas)
-    if (tab) tab.location.href = intent
-    else window.open(intent, "_blank", "noopener,noreferrer")
-    setToast(
-      copied
-        ? "Card copied, paste it into your post"
-        : "Couldn't copy the card. Download it and attach it, or rely on the link preview.",
-    )
-    setBusy(false)
+  function onShare() {
+    window.open(intentPostUrl(buildTweetText(payload)), "_blank", "noopener,noreferrer")
+    setToast("Download the card to attach it")
   }
 
   async function onDownload() {
@@ -91,8 +67,7 @@ export function SharePnl({ payload }: { payload: SharePayload }) {
       <div className="flex flex-wrap gap-2 sm:justify-end">
         <Button
           type="button"
-          onClick={() => void onShare()}
-          disabled={busy}
+          onClick={onShare}
           className="btn-gacha h-11 px-5 text-sm"
           data-testid="share-to-x"
         >
@@ -111,8 +86,8 @@ export function SharePnl({ payload }: { payload: SharePayload }) {
         </Button>
       </div>
       <p className="max-w-sm text-xs leading-5 text-muted-foreground sm:text-right">
-        Share copies the card and opens a draft. Paste the image into the post. X also previews
-        the card from the link.
+        Share opens a draft with your PnL and a preview link. Download the card if you want to
+        attach the image.
       </p>
       {toast ? (
         <p

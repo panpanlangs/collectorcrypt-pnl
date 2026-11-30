@@ -28,7 +28,7 @@ npm run dev
 - A chart with daily, weekly, or monthly bars and a cumulative line
 - Range presets: 7D, 30D, 90D, and All
 - A transaction table under the chart
-- After a wallet loads, Share to X copies a PnL card and opens a draft post. Each wallet also has a share page (`/share/<wallet>`) whose link preview shows the same card
+- After a wallet loads, Share to X opens a draft post with your PnL and a preview link. Download the card if you want to attach the image. Each wallet also has a share page (`/share/<wallet>`) whose link preview shows the same card
 
 The summary is the full history. The chart follows the range. Day boundaries, the table, and the chart all use the viewer’s local time.
 

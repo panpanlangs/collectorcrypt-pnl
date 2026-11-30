@@ -1,5 +1,5 @@
 import { formatUsd, shortWallet } from "./money"
-import type { Summary } from "./series"
+import { buildSeries, type Summary } from "./series"
 import type { LedgerTransaction, WalletReport } from "./types"
 
 export const SHARE_SITE_HOST = "collectorcrypt-pnl-curve.vercel.app"
@@ -39,6 +39,7 @@ export type SharePayload = {
   truncated: boolean
   bestPull: ShareBestPull | null
   shareUrl: string
+  curve: number[]
 }
 
 export function sharePath(wallet: string): string {
@@ -88,6 +89,7 @@ export function buildSharePayload(report: WalletReport, summary: Summary): Share
     truncated: report.truncated,
     bestPull: findBestPull(report.transactions),
     shareUrl: shareUrl(report.wallet),
+    curve: shareCurveValues(report.transactions),
   }
 }
 
@@ -124,4 +126,88 @@ export function shareCardFlags(payload: SharePayload): string | null {
     notes.push(`${payload.kept.toLocaleString("en-US")} kept at $0`)
   }
   return notes.length ? notes.join(" · ") : null
+}
+
+
+export const SHARE_CURVE_MAX_POINTS = 80
+/** Curve box in full-card coordinates (1200x630), inside the 14px frame. */
+export const SHARE_CURVE_BOX = { x: 14, y: 62, width: 1172, height: 530 }
+
+export type SharePoint = { x: number; y: number }
+export type ShareCurveGeometry = {
+  points: SharePoint[]
+  linePath: string
+  areaPath: string
+}
+
+export function shareCurveColor(netMicros: number): string {
+  return netMicros >= 0 ? SHARE_COLORS.green : SHARE_COLORS.red
+}
+
+export function downsampleCurve(values: number[], maxPoints: number): number[] {
+  if (values.length <= maxPoints) return values
+  if (maxPoints < 2) return values.slice(0, 1)
+  const last = values.length - 1
+  const sampled: number[] = []
+  let previous = -1
+  for (let i = 0; i < maxPoints; i++) {
+    const index = Math.round((i * last) / (maxPoints - 1))
+    if (index === previous) continue
+    sampled.push(values[index] as number)
+    previous = index
+  }
+  if (sampled[0] !== values[0]) sampled.unshift(values[0] as number)
+  if (sampled[sampled.length - 1] !== values[last]) sampled.push(values[last] as number)
+  return sampled
+}
+
+export function shareCurveValues(transactions: LedgerTransaction[]): number[] {
+  const series = buildSeries(transactions, { timeZone: "UTC", bucket: "day", range: "ALL" })
+  if (series.points.length === 0) return []
+  return downsampleCurve(
+    [0, ...series.points.map((point) => point.cumulativeMicros)],
+    SHARE_CURVE_MAX_POINTS,
+  )
+}
+
+export function buildShareCurveGeometry(
+  values: number[],
+  box: { x: number; y: number; width: number; height: number } = SHARE_CURVE_BOX,
+): ShareCurveGeometry | null {
+  if (values.length < 2) return null
+  const minValue = Math.min(0, ...values)
+  const maxValue = Math.max(0, ...values)
+  const span = maxValue - minValue || 1
+  const pad = box.height * 0.08
+  const usable = box.height - pad * 2
+  const last = values.length - 1
+  const points = values.map((value, index) => ({
+    x: box.x + (index / last) * box.width,
+    y: box.y + pad + (1 - (value - minValue) / span) * usable,
+  }))
+  const linePath = smoothLinePath(points)
+  const first = points[0]
+  const end = points[points.length - 1]
+  const areaPath = `${linePath} L${end.x.toFixed(2)} ${(box.y + box.height).toFixed(2)} L${first.x.toFixed(2)} ${(box.y + box.height).toFixed(2)} Z`
+  return { points, linePath, areaPath }
+}
+
+function smoothLinePath(points: SharePoint[]): string {
+  const start = points[0]
+  if (points.length === 1) return `M${start.x.toFixed(2)} ${start.y.toFixed(2)}`
+  if (points.length === 2) {
+    const end = points[1]
+    return `M${start.x.toFixed(2)} ${start.y.toFixed(2)} L${end.x.toFixed(2)} ${end.y.toFixed(2)}`
+  }
+  let d = `M${start.x.toFixed(2)} ${start.y.toFixed(2)}`
+  for (let i = 1; i < points.length - 1; i++) {
+    const current = points[i]
+    const next = points[i + 1]
+    const midX = (current.x + next.x) / 2
+    const midY = (current.y + next.y) / 2
+    d += ` Q${current.x.toFixed(2)} ${current.y.toFixed(2)} ${midX.toFixed(2)} ${midY.toFixed(2)}`
+  }
+  const last = points[points.length - 1]
+  d += ` T${last.x.toFixed(2)} ${last.y.toFixed(2)}`
+  return d
 }
