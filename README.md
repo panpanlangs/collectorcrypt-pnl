@@ -9,6 +9,8 @@ npm run dev
 
 **Live app:** [https://collectorcrypt-pnl-curve.vercel.app/](https://collectorcrypt-pnl-curve.vercel.app/)
 
+**$1000 pack demo:** [https://collectorcrypt-pnl-curve.vercel.app/demo](https://collectorcrypt-pnl-curve.vercel.app/demo) — a free rip of the Collector Crypt Grail Pokémon Gacha Pack. It uses the live public gacha API (`/api/machines/pokemon_1000` and `/api/getNfts?code=pokemon_1000`) for official tier odds, card names, images, and insured values. Nothing is purchased and no card is awarded. After the reveal, a button opens [BlockRips](https://blockrips.com/r/panpanlangs) in a new tab.
+
 `npm test` checks the PnL math, Jakarta day boundaries, and chart bucketing.
 
 ## Support / Links

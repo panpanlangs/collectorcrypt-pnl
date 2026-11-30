@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react"
+import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ExternalLink } from "lucide-react"
 import { GitHubHeaderLink } from "@/components/site-links"
@@ -197,7 +198,15 @@ export function Dashboard() {
             <p className="text-xs font-medium tracking-[0.18em] text-[#E4C27A] uppercase">
               Solana · read only
             </p>
-            <GitHubHeaderLink />
+            <div className="flex flex-wrap items-center gap-3">
+              <Link
+                href="/demo"
+                className="text-sm text-[#E4C27A] underline-offset-4 hover:underline"
+              >
+                Rip a $1000 demo pack
+              </Link>
+              <GitHubHeaderLink />
+            </div>
           </div>
           <h1 className="font-display text-4xl leading-none text-balance sm:text-5xl">
             Collector Crypt PnL
