@@ -12,9 +12,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input"
 import { Skeleton } from "@/components/ui/skeleton"
 import { PnlChart } from "@/components/pnl-chart"
+import { SharePnl } from "@/components/share-pnl"
 import { isSolanaAddress } from "@/lib/collectorcrypt"
 import { explorerUrl, formatUsd, shortWallet } from "@/lib/money"
 import { buildSeries, summarize, type Bucket, type RangeKey } from "@/lib/series"
+import { buildSharePayload } from "@/lib/share"
 import { FALLBACK_TIME_ZONE, detectTimeZone, formatInstant } from "@/lib/time"
 import type { LedgerTransaction, TxKind, WalletReport } from "@/lib/types"
 
@@ -66,10 +68,10 @@ function subscribeNoop() {
   return () => {}
 }
 
-export function Dashboard() {
+export function Dashboard({ walletOverride }: { walletOverride?: string } = {}) {
   const router = useRouter()
   const params = useSearchParams()
-  const initial = params.get("wallet")?.trim() ?? ""
+  const initial = walletOverride?.trim() || params.get("wallet")?.trim() || ""
   const requested = isSolanaAddress(initial) ? initial : ""
   const timeZone = useSyncExternalStore(subscribeNoop, detectTimeZone, () => FALLBACK_TIME_ZONE)
   const [wallet, setWallet] = useState(initial)
@@ -273,13 +275,14 @@ export function Dashboard() {
 
         {ready && report && summary && series ? (
           <>
-            <section className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <p className="font-mono text-sm text-foreground">{shortWallet(report.wallet)}</p>
                 <p className="text-xs text-muted-foreground">
                   Loaded {formatInstant(report.fetchedAt, timeZone)}
                 </p>
               </div>
+              <SharePnl payload={buildSharePayload(report, summary)} />
             </section>
 
             {report.truncated ? (

@@ -502,3 +502,10 @@
     0 0 64px var(--hint),
     0 0 120px var(--hint);
 }
+
+.share-toast {
+  background-image: linear-gradient(120deg, #ffd36a, #f0a0e8, #7ee0ff);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 18%),
+    0 12px 32px rgb(26 15 40 / 45%);
+}
