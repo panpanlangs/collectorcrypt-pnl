@@ -9,6 +9,8 @@ export type SeriesPoint = {
   label: string
   tooltip: string
   pnlMicros: number
+  highMicros: number
+  lowMicros: number
   cumulativeMicros: number
   incomplete: boolean
 }
@@ -155,18 +157,25 @@ export function buildSeries(
     endKey = swap
   }
 
-  const slots = new Map<string, { pnl: number; incomplete: boolean; activity: boolean }>()
+  type Slot = { pnl: number; high: number; low: number; incomplete: boolean; activity: boolean }
+  const slots = new Map<string, Slot>()
   let incompleteCount = 0
-  for (const transaction of dated) {
+  const ordered = dated.slice().sort((a, b) => {
+    const delta = Date.parse(a.at as string) - Date.parse(b.at as string)
+    return delta !== 0 ? delta : a.id.localeCompare(b.id)
+  })
+  for (const transaction of ordered) {
     const key = bucketKey(new Date(transaction.at as string), options.bucket, options.timeZone)
     if (key < startKey || key > endKey) continue
-    const slot = slots.get(key) ?? { pnl: 0, incomplete: false, activity: false }
+    const slot = slots.get(key) ?? { pnl: 0, high: 0, low: 0, incomplete: false, activity: false }
     slot.activity = true
     if (transaction.pnlMicros == null) {
       slot.incomplete = true
       incompleteCount += 1
     } else {
       slot.pnl += transaction.pnlMicros
+      if (slot.pnl > slot.high) slot.high = slot.pnl
+      if (slot.pnl < slot.low) slot.low = slot.pnl
     }
     slots.set(key, slot)
   }
@@ -174,7 +183,7 @@ export function buildSeries(
   const keys = [...slots.keys()].filter((key) => slots.get(key)?.activity).sort()
   let cumulative = 0
   const points = keys.map((key) => {
-    const slot = slots.get(key) ?? { pnl: 0, incomplete: false }
+    const slot = slots.get(key) ?? { pnl: 0, high: 0, low: 0, incomplete: false, activity: false }
     cumulative += slot.pnl
     const labels = bucketLabel(key, options.bucket)
     return {
@@ -182,6 +191,8 @@ export function buildSeries(
       label: labels.label,
       tooltip: labels.tooltip,
       pnlMicros: slot.pnl,
+      highMicros: slot.high,
+      lowMicros: slot.low,
       cumulativeMicros: cumulative,
       incomplete: slot.incomplete,
     }

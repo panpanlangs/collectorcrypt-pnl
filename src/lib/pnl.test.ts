@@ -253,4 +253,33 @@ describe("series bucketing", () => {
     }).format(new Date(Date.UTC(year, month - 1, day)))
     assert.equal(weekday, "Mon")
   })
+
+  it("tracks intra-period high and low for candle wicks", () => {
+    const pack = (id: string, ageHours: number, pnlMicros: number): LedgerTransaction => ({
+      id,
+      at: new Date(now.getTime() - ageHours * 60 * 60 * 1000).toISOString(),
+      kind: "pack",
+      title: "Card",
+      detail: null,
+      spentMicros: 1_000_000,
+      returnedMicros: 1_000_000 + pnlMicros,
+      pnlMicros,
+      unconfirmedReturnMicros: null,
+      signature: null,
+      buybackSignature: null,
+      source: "cc",
+      flags: [],
+      counted: true,
+    })
+    // Same day, time order: +5 then -2 => close +3, high +5, low 0
+    const series = buildSeries(
+      [pack("later", 1, -2_000_000), pack("earlier", 2, 5_000_000)],
+      { timeZone: zone, bucket: "day", range: "ALL", now },
+    )
+    assert.equal(series.points.length, 1)
+    assert.equal(series.points[0]?.pnlMicros, 3_000_000)
+    assert.equal(series.points[0]?.highMicros, 5_000_000)
+    assert.equal(series.points[0]?.lowMicros, 0)
+    assert.equal(series.points[0]?.cumulativeMicros, 3_000_000)
+  })
 })

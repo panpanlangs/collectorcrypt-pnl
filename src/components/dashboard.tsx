@@ -388,9 +388,10 @@ export function Dashboard() {
               <CardHeader>
                 <CardTitle>PnL over time</CardTitle>
                 <CardDescription>
-                  The curve is cumulative cash PnL. Candles underneath are that period’s own
-                  profit or loss. Periods with no transactions are skipped, so All stays on one
-                  screen. Summary cards stay on the full history.
+                  Candles show each period’s own profit or loss (left axis). The smooth curve is
+                  cumulative cash PnL (right axis). Hover or tap a point for the exact numbers.
+                  Periods with no transactions are skipped, so All stays on one screen. Summary
+                  cards stay on the full history.
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
@@ -432,7 +433,8 @@ export function Dashboard() {
                     <span className="size-2.5 rounded-sm bg-[#FF6B6B]" /> Negative
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="h-0.5 w-4 rounded-full bg-[#E4C27A]" /> Curve
+                    <span className="h-0.5 w-4 rounded-full bg-gradient-to-r from-[#7EE0FF] via-[#F3C76B] to-[#F0A0E8]" />{" "}
+                    Cumulative
                   </span>
                 </div>
                 {series.points.length === 0 ? (
