@@ -7,9 +7,17 @@ npm install
 npm run dev
 ```
 
-Open [https://collectorcrypt-pnl-curve.vercel.app/).
+**Live app:** [https://collectorcrypt-pnl-curve.vercel.app/](https://collectorcrypt-pnl-curve.vercel.app/)
 
 `npm test` checks the PnL math, Jakarta day boundaries, and chart bucketing.
+
+## Support / Links
+
+- **Rip on BlockRips:** [https://blockrips.com/r/panpanlangs](https://blockrips.com/r/panpanlangs) — sign up through that link before your first rip. Official BlockRips terms (section 9a, last revised 25 November 2026) give referred friends 10% extra Rip Points on their own paid rips for the first 30 days. While BlockRips offers it, a new player can also open one referral Mystery Pack of locked Rip Points (not cards). Those points unlock if you rip a paid pack bought within 7 days of opening the pack; otherwise they expire.
+- **Trade on fomo:** [https://fomo.family/r/panpanlangs](https://fomo.family/r/panpanlangs) — [fomo](https://fomo.family/) is a social crypto trading app. Sign up with that referral link before your first trade and, according to [fomo’s help center](https://help.fomo.family/en/articles/15171268-how-referral-codes-and-fee-discounts-work), you receive a 10% discount on the standard trading fee (0.50% down to 0.45%). The 0.05% rate on lowered-fee tokens and the fixed amounts on small Solana trades stay the same.
+- **Follow me on X:** [@panpanlangs](https://x.com/panpanlangs)
+- **View on GitHub:** [https://github.com/panpanlangs/collectorcrypt-pnl](https://github.com/panpanlangs/collectorcrypt-pnl)
+- **Support this tool.** Donations in SOL, or gacha packs and cards, can be sent to this Solana address: `DZK7Tvr4Qv8FHTq2ruA4g4VF9CfGu3yaHAMCsoLdskGJ`
 
 ## What the page shows
 

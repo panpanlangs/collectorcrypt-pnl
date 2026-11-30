@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type FormEvent } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ExternalLink } from "lucide-react"
+import { GitHubHeaderLink } from "@/components/site-links"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -192,9 +193,12 @@ export function Dashboard() {
       <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,oklch(0.45_0.08_90/0.22),transparent_60%)]" />
       <main className="relative mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
         <header className="flex flex-col gap-3">
-          <p className="text-xs font-medium tracking-[0.18em] text-[#E4C27A] uppercase">
-            Solana · read only
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs font-medium tracking-[0.18em] text-[#E4C27A] uppercase">
+              Solana · read only
+            </p>
+            <GitHubHeaderLink />
+          </div>
           <h1 className="font-display text-4xl leading-none text-balance sm:text-5xl">
             Collector Crypt PnL
           </h1>
