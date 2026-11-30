@@ -1,16 +1,30 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import Link from "next/link"
+import { Volume2, VolumeX } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
   AnimatedUsd,
   ConfettiBurst,
   PackRipLoader,
+  RevealBeams,
+  ScreenFlash,
   Sparkles,
   rarityBadgeClass,
+  usePrefersReducedMotion,
 } from "@/components/fx"
+import {
+  isDemoSoundOn,
+  playReveal,
+  playSuspenseHint,
+  setDemoSoundOn,
+  startRipLoop,
+  stopRipLoop,
+  unlockGachaAudio,
+} from "@/lib/gacha-audio"
+import { RIP_MIN_MS, gachaFxFor } from "@/lib/gacha-fx"
 import type { DemoMachine, DemoRip, Tier } from "@/lib/demo-pack-types"
 
 const BLOCKRIPS_REF = "https://blockrips.com/r/panpanlangs"
@@ -20,6 +34,8 @@ const TIER_LABEL: Record<Tier, string> = {
   rare: "Rare",
   epic: "Epic",
 }
+
+type Phase = "idle" | "ripping" | "suspense" | "reveal"
 
 function formatUsdSimple(value: number): string {
   return new Intl.NumberFormat("en-US", {
@@ -42,12 +58,19 @@ function rangeLabel(range: { start: number; end: number | null } | undefined): s
 }
 
 export function DemoPack() {
+  const reducedMotion = usePrefersReducedMotion()
   const [machine, setMachine] = useState<DemoMachine | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [ripError, setRipError] = useState<string | null>(null)
-  const [ripping, setRipping] = useState(false)
+  const [phase, setPhase] = useState<Phase>("idle")
   const [result, setResult] = useState<DemoRip | null>(null)
   const [celebrate, setCelebrate] = useState(0)
+  const [soundOn, setSoundOn] = useState(true)
+  const timers = useRef<number[]>([])
+
+  useEffect(() => {
+    setSoundOn(isDemoSoundOn())
+  }, [])
 
   useEffect(() => {
     let cancelled = false
@@ -71,33 +94,90 @@ export function DemoPack() {
     }
   }, [])
 
+  useEffect(() => {
+    return () => {
+      timers.current.forEach((id) => window.clearTimeout(id))
+      stopRipLoop()
+    }
+  }, [])
+
+  function later(ms: number, fn: () => void) {
+    const id = window.setTimeout(fn, ms)
+    timers.current.push(id)
+  }
+
+  function toggleSound() {
+    const next = !soundOn
+    setSoundOn(next)
+    setDemoSoundOn(next)
+    if (next) void unlockGachaAudio()
+    else stopRipLoop()
+  }
+
   async function rip() {
-    if (ripping) return
+    if (phase === "ripping" || phase === "suspense") return
+    timers.current.forEach((id) => window.clearTimeout(id))
+    timers.current = []
     setRipError(null)
-    setRipping(true)
     setResult(null)
+    setPhase("ripping")
+    void unlockGachaAudio()
+    startRipLoop()
     const started = Date.now()
     try {
       const response = await fetch("/api/demo-pack/rip", { method: "POST" })
       const body = (await response.json()) as DemoRip & { error?: string }
       if (!response.ok) throw new Error(body.error || "Could not rip a demo pack.")
-      const wait = Math.max(0, 1100 - (Date.now() - started))
+      const wait = Math.max(0, RIP_MIN_MS - (Date.now() - started))
       if (wait) await new Promise((resolve) => window.setTimeout(resolve, wait))
-      setResult(body)
-      setCelebrate((count) => count + 1)
-      if (body.machine) setMachine(body.machine)
+      const fx = gachaFxFor(body.tier)
+      const suspenseMs = reducedMotion ? 0 : fx.suspenseMs
+      if (suspenseMs > 0) {
+        playSuspenseHint()
+        setResult(body)
+        setPhase("suspense")
+        if (body.machine) setMachine(body.machine)
+        later(suspenseMs, () => {
+          playReveal(body.tier)
+          setPhase("reveal")
+          setCelebrate((count) => count + 1)
+        })
+      } else {
+        stopRipLoop()
+        playReveal(body.tier)
+        setResult(body)
+        setPhase("reveal")
+        setCelebrate((count) => count + 1)
+        if (body.machine) setMachine(body.machine)
+      }
     } catch (error: unknown) {
+      stopRipLoop()
+      setPhase("idle")
       setRipError(error instanceof Error ? error.message : "Could not rip a demo pack.")
-    } finally {
-      setRipping(false)
     }
   }
 
-  const revealed = Boolean(result && !ripping)
+  const ripping = phase === "ripping"
+  const suspense = phase === "suspense"
+  const revealed = phase === "reveal" && result
+  const pending = result && (suspense || revealed) ? result : null
+  const fx = pending ? gachaFxFor(pending.tier) : null
+  const shakeClass = fx?.flash && revealed && !reducedMotion ? "screen-shake" : ""
 
   return (
-    <div className="relative min-h-full overflow-hidden">
-      <ConfettiBurst fire={celebrate > 0} key={celebrate || "idle"} />
+    <div className={`relative min-h-full overflow-hidden ${shakeClass}`}>
+      <ConfettiBurst fire={celebrate > 0 && phase === "reveal"} count={fx?.confetti ?? 36} key={celebrate || "idle"} />
+      <ScreenFlash fire={celebrate > 0 && Boolean(fx?.flash) && phase === "reveal"} />
+      <button
+        type="button"
+        onClick={toggleSound}
+        className="absolute right-4 top-4 z-30 inline-flex h-10 items-center gap-2 rounded-xl border border-white/15 bg-black/30 px-3 text-xs font-medium text-[#FFD36A] hover:bg-black/50"
+        aria-pressed={soundOn}
+        aria-label={soundOn ? "Sound on, click to mute" : "Sound off, click to unmute"}
+      >
+        {soundOn ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
+        {soundOn ? "Sound on" : "Sound off"}
+      </button>
       <main className="relative mx-auto flex w-full max-w-xl flex-col items-center gap-6 px-4 py-10 sm:px-6 sm:py-14">
         <header className="flex w-full flex-col items-center gap-3 text-center">
           <p className="text-xs font-medium tracking-[0.18em] text-[#FFD36A] uppercase">
@@ -124,7 +204,7 @@ export function DemoPack() {
           </p>
         ) : null}
 
-        {machine && !revealed ? (
+        {machine && phase !== "reveal" && phase !== "suspense" ? (
           <ul className="grid w-full grid-cols-2 gap-2 text-left sm:grid-cols-4">
             {(["common", "uncommon", "rare", "epic"] as Tier[]).map((tier) => (
               <li key={tier} className="holo-shimmer rounded-xl border border-border bg-card/80 px-3 py-2">
@@ -138,21 +218,37 @@ export function DemoPack() {
           </ul>
         ) : null}
 
-        {ripping ? <PackRipLoader label="Ripping a live pack…" /> : null}
+        {ripping ? <PackRipLoader label="Ripping a live pack…" shake={2} /> : null}
 
-        {revealed && result ? (
+        {suspense && pending && fx ? (
+          <PackRipLoader
+            label="Something's in the pack…"
+            shake={fx.shake}
+            hintColor={fx.glow}
+          />
+        ) : null}
+
+        {revealed && result && fx ? (
           <section className="reveal-pop relative flex w-full flex-col items-center gap-4 text-center">
-            <Sparkles />
-            <Badge className={`${rarityBadgeClass(result.tier)} glow-pulse px-3 py-1 text-sm`}>
-              {TIER_LABEL[result.tier]}
-            </Badge>
-            <div className="holo-shimmer relative max-w-sm overflow-hidden rounded-2xl border border-white/20 bg-black/30 shadow-[0_0_40px_oklch(0.7_0.25_330/0.35)]">
-              <img
-                src={result.card.image}
-                alt={result.card.name}
-                className="max-h-[28rem] w-full object-contain"
-              />
+            <div className="relative flex w-full justify-center py-4">
+              <RevealBeams count={reducedMotion ? 0 : fx.beams} color={fx.glow} />
+              <Sparkles />
+              <div
+                className={`relative z-10 ${fx.slowReveal ? "card-reveal-slow holo-slow" : "card-reveal"} holo-shimmer max-w-sm overflow-hidden rounded-2xl border border-white/20 bg-black/30`}
+                style={{ boxShadow: `0 0 28px ${fx.glow}, 0 0 64px ${fx.glow}` }}
+                data-testid="demo-reveal-card"
+                data-tier={result.tier}
+              >
+                <img
+                  src={result.card.image}
+                  alt={result.card.name}
+                  className="max-h-[28rem] w-full object-contain"
+                />
+              </div>
             </div>
+            <Badge className={`${rarityBadgeClass(result.tier)} glow-pulse px-3 py-1 text-sm`}>
+              {TIER_LABEL[result.tier] ?? result.tier}
+            </Badge>
             <div className="space-y-1">
               <h2 className="text-xl font-medium text-balance sm:text-2xl">{result.card.name}</h2>
               {result.card.grade ? (
@@ -184,11 +280,11 @@ export function DemoPack() {
           </section>
         ) : null}
 
-        {!revealed && !ripping ? (
+        {phase === "idle" ? (
           <Button
             type="button"
             onClick={rip}
-            disabled={!machine || ripping}
+            disabled={!machine}
             className="btn-gacha h-20 w-full max-w-md text-2xl sm:h-24 sm:text-3xl"
           >
             Gacha!
@@ -201,7 +297,7 @@ export function DemoPack() {
           </p>
         ) : null}
 
-        {!revealed ? (
+        {phase !== "reveal" ? (
           <p className="max-w-md text-center text-xs leading-5 text-muted-foreground">
             Odds, values, names, and images come from the live Collector Crypt gacha API for this
             pack. After the reveal, play for real on BlockRips.

@@ -5,7 +5,7 @@ import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ExternalLink } from "lucide-react"
 import { GitHubHeaderLink } from "@/components/site-links"
-import { AnimatedUsd, ConfettiBurst, PackRipLoader, rarityBadgeClass } from "@/components/fx"
+import { AnimatedUsd, ConfettiBurst, PackRipLoader, rarityBadgeClass, rarityLabel } from "@/components/fx"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -15,7 +15,7 @@ import { PnlChart } from "@/components/pnl-chart"
 import { isSolanaAddress } from "@/lib/collectorcrypt"
 import { explorerUrl, formatUsd, shortWallet } from "@/lib/money"
 import { buildSeries, summarize, type Bucket, type RangeKey } from "@/lib/series"
-import { DEFAULT_TIME_ZONE, detectTimeZone, formatInstant } from "@/lib/time"
+import { FALLBACK_TIME_ZONE, detectTimeZone, formatInstant } from "@/lib/time"
 import type { LedgerTransaction, TxKind, WalletReport } from "@/lib/types"
 
 const RANGES: RangeKey[] = ["7D", "30D", "90D", "ALL"]
@@ -71,13 +71,12 @@ export function Dashboard() {
   const params = useSearchParams()
   const initial = params.get("wallet")?.trim() ?? ""
   const requested = isSolanaAddress(initial) ? initial : ""
-  const deviceZone = useSyncExternalStore(subscribeNoop, detectTimeZone, () => DEFAULT_TIME_ZONE)
+  const timeZone = useSyncExternalStore(subscribeNoop, detectTimeZone, () => FALLBACK_TIME_ZONE)
   const [wallet, setWallet] = useState(initial)
   const [report, setReport] = useState<WalletReport | null>(null)
   const [failure, setFailure] = useState<{ wallet: string; message: string } | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
-  const [timeZone, setTimeZone] = useState(DEFAULT_TIME_ZONE)
   const [range, setRange] = useState<RangeKey>("30D")
   const [bucket, setBucket] = useState<Bucket>("day")
   const [kind, setKind] = useState<"all" | TxKind>("all")
@@ -194,8 +193,6 @@ export function Dashboard() {
   const pageCount = Math.max(1, Math.ceil(visibleRows.length / PAGE_SIZE))
   const safePage = Math.min(page, pageCount - 1)
   const pageRows = visibleRows.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE)
-  const zones = Array.from(new Set([DEFAULT_TIME_ZONE, deviceZone]))
-
   return (
     <div className="relative min-h-full overflow-hidden">
       {celebrate > 0 ? <ConfettiBurst fire={celebrate > 0} key={celebrate} /> : null}
@@ -229,8 +226,7 @@ export function Dashboard() {
           <CardHeader>
             <CardTitle>Wallet</CardTitle>
             <CardDescription>
-              Paste a Solana address. Day totals use the timezone selected below, starting in
-              Asia/Jakarta.
+              Paste a Solana address. Day totals and times use your local time.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -284,23 +280,6 @@ export function Dashboard() {
                   Loaded {formatInstant(report.fetchedAt, timeZone)}
                 </p>
               </div>
-              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                Timezone
-                <select
-                  aria-label="Timezone"
-                  value={timeZone}
-                  onChange={(event) => setTimeZone(event.target.value)}
-                  className="h-9 rounded-lg border border-input bg-input/30 px-2 text-sm text-foreground"
-                >
-                  {zones.map((zone) => (
-                    <option key={zone} value={zone}>
-                      {zone === deviceZone && zone !== DEFAULT_TIME_ZONE
-                        ? `${zone} (this device)`
-                        : zone}
-                    </option>
-                  ))}
-                </select>
-              </label>
             </section>
 
             {report.truncated ? (
@@ -342,7 +321,7 @@ export function Dashboard() {
                 detail={
                   summary.flatDays || summary.unscoredDays
                     ? `${summary.flatDays} flat${summary.unscoredDays ? ` · ${summary.unscoredDays} unscored` : ""}`
-                    : "Days with activity, in the selected timezone"
+                    : "Days with activity, in local time"
                 }
               />
               <Stat
@@ -481,7 +460,7 @@ export function Dashboard() {
                   {report.transactions.length !== visibleRows.length
                     ? ` of ${report.transactions.length.toLocaleString("en-US")}`
                     : ""}
-                  . Times are {timeZone}.
+                  . Times are in local time.
                 </CardDescription>
               </CardHeader>
               <CardContent className="flex flex-col gap-4">
@@ -715,7 +694,12 @@ function TransactionRow({
         <Badge className={`${rarityBadgeClass(transaction.kind)} glow-pulse`}>{kindLabel(transaction.kind)}</Badge>
       </td>
       <td className="py-3 pr-3">
-        <p className="max-w-xs">{transaction.title}</p>
+        <p className="flex max-w-xs flex-wrap items-center gap-2">
+          {transaction.rarity ? (
+            <Badge className={rarityBadgeClass(transaction.rarity)}>{rarityLabel(transaction.rarity)}</Badge>
+          ) : null}
+          <span>{transaction.title}</span>
+        </p>
         <p className="text-xs text-muted-foreground">
           {[transaction.detail, sourceLabel(transaction.source), transaction.flags.includes("kept") ? "No buyback" : null, transaction.flags.includes("free") ? "Free spin" : null, transaction.flags.includes("refunded") ? "Refunded" : null]
             .filter(Boolean)
@@ -745,7 +729,12 @@ function TransactionCard({
     <article className="rounded-xl border border-white/10 p-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <Badge className={`${rarityBadgeClass(transaction.kind)} glow-pulse`}>{kindLabel(transaction.kind)}</Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge className={`${rarityBadgeClass(transaction.kind)} glow-pulse`}>{kindLabel(transaction.kind)}</Badge>
+            {transaction.rarity ? (
+              <Badge className={rarityBadgeClass(transaction.rarity)}>{rarityLabel(transaction.rarity)}</Badge>
+            ) : null}
+          </div>
           <p className="mt-2 text-sm">{transaction.title}</p>
           <p className="text-xs text-muted-foreground">
             {formatInstant(transaction.at, timeZone)}

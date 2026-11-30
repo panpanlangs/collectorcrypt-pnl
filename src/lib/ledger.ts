@@ -16,6 +16,70 @@ function asRecord(value: unknown): Record<string, unknown> | null {
   return value as Record<string, unknown>
 }
 
+const RARITY_KEYS = ["rarity", "rarityTier", "rarity_tier", "gachaRarity", "nftRarity"]
+const RARITY_TRAITS = new Set([
+  "rarity",
+  "tier",
+  "the rarity",
+  "gacha rarity",
+  "pack rarity",
+  "rarity tier",
+])
+
+function normalizeRarity(value: unknown): string | null {
+  if (typeof value !== "string") return null
+  const cleaned = value.trim().toLowerCase().replace(/[_-]+/g, " ").replace(/\s+/g, " ")
+  if (!cleaned || cleaned.length > 24) return null
+  if (!/^[a-z][a-z ]*$/.test(cleaned)) return null
+  return cleaned
+}
+
+function rarityFromAttributes(metadata: Record<string, unknown> | null): string | null {
+  const attributes = metadata?.attributes
+  if (!Array.isArray(attributes)) return null
+  for (const entry of attributes) {
+    const record = asRecord(entry)
+    if (!record) continue
+    const trait = record.trait_type ?? record.traitType ?? record.key
+    if (typeof trait !== "string" || !RARITY_TRAITS.has(trait.trim().toLowerCase())) continue
+    const rarity = normalizeRarity(record.value)
+    if (rarity) return rarity
+  }
+  return null
+}
+
+function rarityFromRecord(record: Record<string, unknown> | null): string | null {
+  if (!record) return null
+  for (const key of RARITY_KEYS) {
+    const rarity = normalizeRarity(record[key])
+    if (rarity) return rarity
+  }
+  return rarityFromAttributes(record)
+}
+
+/** Official Collector Crypt rarity only. Returns null when the payload has none. */
+export function parseRarity(...sources: unknown[]): string | null {
+  for (const source of sources) {
+    const record = asRecord(source)
+    if (!record) continue
+    const direct = rarityFromRecord(record)
+    if (direct) return direct
+    const content = asRecord(record.content)
+    const fromContent = rarityFromRecord(content) ?? rarityFromRecord(asRecord(content?.metadata))
+    if (fromContent) return fromContent
+    const card = asRecord(record.card)
+    const fromCard = rarityFromRecord(card)
+    if (fromCard) return fromCard
+    const nested = asRecord(record.hashlist_metadata)
+    if (nested) {
+      const fromMeta = parseRarity(nested)
+      if (fromMeta) return fromMeta
+    }
+  }
+  return null
+}
+
+
 function isTrue(value: unknown): boolean {
   return value === true || value === "true" || value === 1
 }
@@ -101,6 +165,7 @@ export function normalizeSpin(raw: unknown): LedgerTransaction | null {
       : null
   const amountMicros = parseMicros(row.buyback_refund_amount)
   const { title, detail } = cardLabel(row.hashlist_metadata)
+  const rarity = parseRarity(row, row.hashlist_metadata)
   const flags: string[] = []
   if (free) flags.push("free")
   if (refunded) flags.push("refunded")
@@ -132,6 +197,7 @@ export function normalizeSpin(raw: unknown): LedgerTransaction | null {
     kind: "pack",
     title,
     detail,
+    rarity,
     spentMicros,
     returnedMicros,
     pnlMicros,
@@ -201,6 +267,7 @@ export function normalizeActivity(
       ? card.itemName.trim()
       : "Card name unavailable"
   const category = typeof card?.category === "string" && card.category ? card.category : null
+  const rarity = parseRarity(row, card)
   const nft = typeof row.nftAddress === "string" ? row.nftAddress : "nonft"
   const at = validAt(row.createdAt)
   const signature =
@@ -225,6 +292,7 @@ export function normalizeActivity(
       kind: kind ?? "sale",
       title,
       detail: category,
+      rarity,
       spentMicros,
       returnedMicros,
       pnlMicros,

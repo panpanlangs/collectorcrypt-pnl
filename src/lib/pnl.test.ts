@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { describe, it } from "node:test"
-import { normalizeActivity, normalizeSpin } from "./ledger"
+import { normalizeActivity, normalizeSpin, parseRarity } from "./ledger"
 import { buildSeries, summarize } from "./series"
 import { dayKey, weekKey } from "./time"
 import type { LedgerTransaction } from "./types"
@@ -88,8 +88,8 @@ describe("gacha normalization", () => {
     assert.equal(spins[4].pnlMicros, null)
   })
 
-  it("scores win and loss days in Asia/Jakarta", () => {
-    const summary = summarize(spins, "Asia/Jakarta")
+  it("scores win and loss days in UTC", () => {
+    const summary = summarize(spins, "UTC")
     assert.equal(summary.refunded, 1)
     assert.equal(summary.packs, 4)
     assert.equal(summary.spentMicros, 175_000_000)
@@ -97,12 +97,12 @@ describe("gacha normalization", () => {
     assert.equal(summary.netMicros, -94_500_000)
     assert.equal(summary.returnedPartial, true)
     assert.equal(summary.winDays, 1)
-    assert.equal(summary.lossDays, 2)
+    assert.equal(summary.lossDays, 1)
     assert.equal(summary.unscoredDays, 1)
     assert.equal(summary.best?.key, "2026-11-12")
     assert.equal(summary.worst?.key, "2026-11-13")
-    assert.equal(dayKey(new Date("2026-11-13T17:30:00.000Z"), "Asia/Jakarta"), "2026-11-14")
-    assert.equal(dayKey(new Date("2026-11-13T16:59:59.000Z"), "Asia/Jakarta"), "2026-11-13")
+    assert.equal(dayKey(new Date("2026-11-14T00:00:00.000Z"), "UTC"), "2026-11-14")
+    assert.equal(dayKey(new Date("2026-11-13T23:59:59.000Z"), "UTC"), "2026-11-13")
   })
 })
 
@@ -157,7 +157,7 @@ describe("marketplace activity", () => {
 
     const summary = summarize(
       [buy.transaction, sale.transaction].filter((row): row is LedgerTransaction => row != null),
-      "Asia/Jakarta",
+      "UTC",
     )
     assert.equal(summary.buySpentMicros, 165_000_000)
     assert.equal(summary.saleReturnedMicros, 150_000_000)
@@ -183,7 +183,7 @@ describe("marketplace activity", () => {
 
 describe("series bucketing", () => {
   const now = new Date("2026-11-13T15:00:00.000Z")
-  const zone = "Asia/Jakarta"
+  const zone = "UTC"
   const transactions: LedgerTransaction[] = []
   for (let age = 0; age < 40; age += 1) {
     const at = new Date(now.getTime() - age * 24 * 60 * 60 * 1000).toISOString()
@@ -194,6 +194,7 @@ describe("series bucketing", () => {
       kind: "pack",
       title: "Card",
       detail: null,
+      rarity: null,
       spentMicros: 1_000_000,
       returnedMicros: positive ? 2_000_000 : 0,
       pnlMicros: positive ? 1_000_000 : -1_000_000,
@@ -228,6 +229,7 @@ describe("series bucketing", () => {
       kind: "pack" as const,
       title: "Card",
       detail: null,
+      rarity: null,
       spentMicros: 1_000_000,
       returnedMicros: 0,
       pnlMicros: -1_000_000,
@@ -261,6 +263,7 @@ describe("series bucketing", () => {
       kind: "pack",
       title: "Card",
       detail: null,
+      rarity: null,
       spentMicros: 1_000_000,
       returnedMicros: 1_000_000 + pnlMicros,
       pnlMicros,
@@ -281,5 +284,75 @@ describe("series bucketing", () => {
     assert.equal(series.points[0]?.highMicros, 5_000_000)
     assert.equal(series.points[0]?.lowMicros, 0)
     assert.equal(series.points[0]?.cumulativeMicros, 3_000_000)
+  })
+})
+
+describe("rarity parsing", () => {
+  it("reads an official rarity attribute or field and ignores missing data", () => {
+    assert.equal(
+      parseRarity({
+        hashlist_metadata: {
+          content: {
+            metadata: {
+              attributes: [{ trait_type: "Rarity", value: "Epic" }],
+            },
+          },
+        },
+      }),
+      "epic",
+    )
+    assert.equal(parseRarity({ rarity: "uncommon" }), "uncommon")
+    assert.equal(
+      parseRarity({
+        card: { itemName: "Card", rarity: "Legendary" },
+      }),
+      "legendary",
+    )
+    assert.equal(parseRarity({ hashlist_metadata: { content: { metadata: { attributes: [{ trait_type: "The Grade", value: "PSA 10" }] } } } }), null)
+    assert.equal(parseRarity({}), null)
+  })
+
+  it("stores rarity on a normalized spin only when Collector Crypt provides it", () => {
+    const withRarity = normalizeSpin({
+      id: 11,
+      spin_cost: 100,
+      spin_status: "confirmed",
+      spin_refunded: false,
+      spin_free_spin: false,
+      spin_txn_created_at: "2026-11-13T14:00:00.000Z",
+      buyback_webhook_confirmed: true,
+      buyback_refund_amount: "0",
+      hashlist_metadata: {
+        content: {
+          metadata: {
+            name: "Card A",
+            attributes: [
+              { trait_type: "Category", value: "Pokemon" },
+              { trait_type: "Rarity", value: "Rare" },
+            ],
+          },
+        },
+      },
+    })
+    const withoutRarity = normalizeSpin({
+      id: 12,
+      spin_cost: 100,
+      spin_status: "confirmed",
+      spin_refunded: false,
+      spin_free_spin: false,
+      spin_txn_created_at: "2026-11-13T14:00:00.000Z",
+      buyback_webhook_confirmed: true,
+      buyback_refund_amount: "0",
+      hashlist_metadata: {
+        content: {
+          metadata: {
+            name: "Card B",
+            attributes: [{ trait_type: "Category", value: "Pokemon" }],
+          },
+        },
+      },
+    })
+    assert.equal(withRarity?.rarity, "rare")
+    assert.equal(withoutRarity?.rarity, null)
   })
 })

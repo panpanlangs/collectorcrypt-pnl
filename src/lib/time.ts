@@ -1,4 +1,4 @@
-export const DEFAULT_TIME_ZONE = "Asia/Jakarta"
+export const FALLBACK_TIME_ZONE = "UTC"
 
 const WEEKDAY_INDEX: Record<string, number> = {
   Sun: 0,
@@ -127,7 +127,7 @@ export function detectTimeZone(): string {
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
     if (zone) return zone
   } catch {
-    // Fall through to the default zone.
+    // Fall through to UTC when the browser zone is unavailable.
   }
-  return DEFAULT_TIME_ZONE
+  return FALLBACK_TIME_ZONE
 }

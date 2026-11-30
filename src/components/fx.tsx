@@ -62,20 +62,20 @@ const CONFETTI_COLORS = [
   "oklch(0.8 0.2 300)",
 ]
 
-export function ConfettiBurst({ fire }: { fire: boolean }) {
+export function ConfettiBurst({ fire, count = 36 }: { fire: boolean; count?: number }) {
   const reduced = usePrefersReducedMotion()
   const [visible, setVisible] = useState(false)
   const pieces = useMemo(
     () =>
-      Array.from({ length: 36 }, (_, index) => ({
+      Array.from({ length: Math.max(0, count) }, (_, index) => ({
         id: index,
         left: `${4 + ((index * 17) % 92)}%`,
-        delay: `${(index % 8) * 0.05}s`,
+        delay: `${(index % 10) * 0.04}s`,
         color: CONFETTI_COLORS[index % CONFETTI_COLORS.length],
         dx: `${(index % 2 === 0 ? 1 : -1) * (12 + (index % 7) * 8)}px`,
         rotate: index * 24,
       })),
-    [],
+    [count],
   )
 
   useEffect(() => {
@@ -126,11 +126,30 @@ export function Sparkles({ className = "" }: { className?: string }) {
   )
 }
 
-export function PackRipLoader({ label }: { label: string }) {
+export function PackRipLoader({
+  label,
+  shake = 2,
+  hintColor,
+}: {
+  label: string
+  shake?: number
+  hintColor?: string
+}) {
+  const intensity = Math.max(1, Math.min(5, shake))
   return (
     <div className="flex flex-col items-center gap-4 py-6" aria-busy="true" aria-live="polite">
-      <div className="relative h-36 w-28 [perspective:900px]">
-        <div className="pack-rip holo-shimmer h-full w-full rounded-xl border border-white/20 bg-gradient-to-br from-fuchsia-400 via-amber-300 to-cyan-300 shadow-[0_0_32px_oklch(0.75_0.25_330/0.5)]" />
+      <div className={`relative h-40 w-32 [perspective:900px] pack-shake-${intensity}`}>
+        <div
+          className="pack-rip holo-shimmer h-full w-full rounded-xl border border-white/20 bg-gradient-to-br from-fuchsia-400 via-amber-300 to-cyan-300"
+          style={
+            {
+              boxShadow: hintColor
+                ? `0 0 28px ${hintColor}, 0 0 64px ${hintColor}`
+                : "0 0 32px oklch(0.75 0.25 330 / 0.5)",
+              ["--hint"]: hintColor ?? "transparent",
+            } as CSSProperties
+          }
+        />
         <Sparkles />
       </div>
       <p className="text-sm font-medium text-[#FFD36A]">{label}</p>
@@ -138,13 +157,54 @@ export function PackRipLoader({ label }: { label: string }) {
   )
 }
 
+export function RevealBeams({ count, color }: { count: number; color: string }) {
+  if (count <= 0) return null
+  return (
+    <div className="reveal-beams" aria-hidden="true">
+      {Array.from({ length: count }, (_, index) => (
+        <span
+          key={index}
+          className="reveal-beam"
+          style={{
+            background: `linear-gradient(to top, transparent, ${color})`,
+            ["--rot"]: `${(360 / count) * index}deg`,
+            animationDelay: `${index * 0.05}s`,
+          } as CSSProperties}
+        />
+      ))}
+    </div>
+  )
+}
+
+export function ScreenFlash({ fire }: { fire: boolean }) {
+  const reduced = usePrefersReducedMotion()
+  const [visible, setVisible] = useState(false)
+  useEffect(() => {
+    if (!fire || reduced) return
+    setVisible(true)
+    const timeout = window.setTimeout(() => setVisible(false), 450)
+    return () => window.clearTimeout(timeout)
+  }, [fire, reduced])
+  if (!visible) return null
+  return <div className="screen-flash" aria-hidden="true" />
+}
+
 export function rarityBadgeClass(tier: string): string {
   const key = tier.toLowerCase()
-  if (key === "epic") return "badge-glow badge-epic"
-  if (key === "rare") return "badge-glow badge-rare"
+  if (key === "epic" || key === "legendary" || key === "mythic") return "badge-glow badge-epic"
+  if (key === "rare" || key === "ultra" || key === "ultra rare" || key === "secret") return "badge-glow badge-rare"
   if (key === "uncommon") return "badge-glow badge-uncommon"
   if (key === "common") return "badge-glow badge-common"
   if (key === "sale") return "badge-glow badge-sale"
   if (key === "buy") return "badge-glow badge-buy"
-  return "badge-glow badge-pack"
+  if (key === "pack") return "badge-glow badge-pack"
+  return "badge-glow badge-rarity"
+}
+
+export function rarityLabel(tier: string): string {
+  return tier
+    .trim()
+    .split(/\s+/)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    .join(" ")
 }

@@ -6,6 +6,8 @@ export type LedgerTransaction = {
   kind: TxKind
   title: string
   detail: string | null
+  /** Official Collector Crypt rarity when present. Null if it cannot be determined. */
+  rarity: string | null
   spentMicros: number | null
   returnedMicros: number | null
   pnlMicros: number | null

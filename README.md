@@ -11,7 +11,7 @@ npm run dev
 
 **$1000 pack demo:** [https://collectorcrypt-pnl-curve.vercel.app/demo](https://collectorcrypt-pnl-curve.vercel.app/demo) — a free rip of the Collector Crypt Grail Pokémon Gacha Pack. It uses the live public gacha API (`/api/machines/pokemon_1000` and `/api/getNfts?code=pokemon_1000`) for official tier odds, card names, images, and insured values. Nothing is purchased and no card is awarded. After the reveal, a button opens [BlockRips](https://blockrips.com/r/panpanlangs) in a new tab.
 
-`npm test` checks the PnL math, Jakarta day boundaries, and chart bucketing.
+`npm test` checks the PnL math, day boundaries, and chart bucketing.
 
 ## Support / Links
 
@@ -24,12 +24,12 @@ npm run dev
 ## What the page shows
 
 - Total spent, total returned, and net PnL
-- Win days, loss days, best day, and worst day, in the selected timezone
+- Win days, loss days, best day, and worst day, in the viewer’s local time
 - A chart with daily, weekly, or monthly bars and a cumulative line
 - Range presets: 7D, 30D, 90D, and All
 - A transaction table under the chart
 
-The summary is the full history. The chart follows the range. The timezone starts at `Asia/Jakarta`. If the browser reports a different zone, it is listed in the timezone menu. Day boundaries, the table, and the chart all use the selected zone.
+The summary is the full history. The chart follows the range. Day boundaries, the table, and the chart all use the viewer’s local time.
 
 ## Endpoints
 
@@ -107,12 +107,12 @@ total returned = confirmed buybacks + marketplace sales
 net PnL        = total returned − total spent
 ```
 
-A day is a calendar day in the selected timezone. Win days have a positive sum, loss days a negative sum, and a zero sum is flat. A day with any unavailable amount is unscored. Best and worst are the highest and lowest scored days. Ties go to the later day.
+A day is a calendar day in the viewer’s local time. Win days have a positive sum, loss days a negative sum, and a zero sum is flat. A day with any unavailable amount is unscored. Best and worst are the highest and lowest scored days. Ties go to the later day.
 
 Chart buckets:
 
 - Daily: that calendar day
-- Weekly: the Monday of that week in the selected timezone
+- Weekly: the Monday of that week in the viewer’s local time
 - Monthly: that calendar month
 
 `7D`, `30D`, and `90D` are rolling windows of 7, 30, and 90 times 24 hours, ending now. `All` runs from the first dated transaction through today. A bucket with no transactions is omitted, so quiet days are not drawn as empty slots. The curve is the running sum of the buckets that remain, starting at zero for the range. Candles under the curve are each bucket’s own PnL. Transactions with an unavailable amount are counted in the summary when one side is known, and they are left off the candles.
