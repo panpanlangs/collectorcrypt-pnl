@@ -3,6 +3,14 @@
 import { useEffect, useState } from "react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import {
+  AnimatedUsd,
+  ConfettiBurst,
+  PackRipLoader,
+  Sparkles,
+  rarityBadgeClass,
+} from "@/components/fx"
 import type { DemoMachine, DemoRip, Tier } from "@/lib/demo-pack-types"
 
 const BLOCKRIPS_REF = "https://blockrips.com/r/panpanlangs"
@@ -13,7 +21,7 @@ const TIER_LABEL: Record<Tier, string> = {
   epic: "Epic",
 }
 
-function formatUsd(value: number): string {
+function formatUsdSimple(value: number): string {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
@@ -29,8 +37,8 @@ function formatOdds(weight: number): string {
 
 function rangeLabel(range: { start: number; end: number | null } | undefined): string {
   if (!range) return ""
-  if (range.end == null) return `${formatUsd(range.start)}+`
-  return `${formatUsd(range.start)} – ${formatUsd(range.end)}`
+  if (range.end == null) return `${formatUsdSimple(range.start)}+`
+  return `${formatUsdSimple(range.start)} – ${formatUsdSimple(range.end)}`
 }
 
 export function DemoPack() {
@@ -39,6 +47,7 @@ export function DemoPack() {
   const [ripError, setRipError] = useState<string | null>(null)
   const [ripping, setRipping] = useState(false)
   const [result, setResult] = useState<DemoRip | null>(null)
+  const [celebrate, setCelebrate] = useState(0)
 
   useEffect(() => {
     let cancelled = false
@@ -72,9 +81,10 @@ export function DemoPack() {
       const response = await fetch("/api/demo-pack/rip", { method: "POST" })
       const body = (await response.json()) as DemoRip & { error?: string }
       if (!response.ok) throw new Error(body.error || "Could not rip a demo pack.")
-      const wait = Math.max(0, 700 - (Date.now() - started))
+      const wait = Math.max(0, 1100 - (Date.now() - started))
       if (wait) await new Promise((resolve) => window.setTimeout(resolve, wait))
       setResult(body)
+      setCelebrate((count) => count + 1)
       if (body.machine) setMachine(body.machine)
     } catch (error: unknown) {
       setRipError(error instanceof Error ? error.message : "Could not rip a demo pack.")
@@ -86,11 +96,11 @@ export function DemoPack() {
   const revealed = Boolean(result && !ripping)
 
   return (
-    <div className="relative min-h-full">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,oklch(0.45_0.08_90/0.22),transparent_60%)]" />
+    <div className="relative min-h-full overflow-hidden">
+      <ConfettiBurst fire={celebrate > 0} key={celebrate || "idle"} />
       <main className="relative mx-auto flex w-full max-w-xl flex-col items-center gap-6 px-4 py-10 sm:px-6 sm:py-14">
         <header className="flex w-full flex-col items-center gap-3 text-center">
-          <p className="text-xs font-medium tracking-[0.18em] text-[#E4C27A] uppercase">
+          <p className="text-xs font-medium tracking-[0.18em] text-[#FFD36A] uppercase">
             Free demo · no wallet
           </p>
           <h1 className="font-display text-4xl leading-none text-balance sm:text-5xl">
@@ -100,7 +110,10 @@ export function DemoPack() {
             A free look at the official ${machine?.price ?? 1000} Collector Crypt pack, using live
             odds and real cards. Nothing is purchased, and no card is awarded.
           </p>
-          <Link href="/" className="text-sm text-[#E4C27A] underline-offset-4 hover:underline">
+          <Link
+            href="/"
+            className="inline-flex h-10 items-center rounded-xl border border-white/20 bg-white/5 px-4 text-sm text-[#FFD36A] hover:bg-white/10"
+          >
             Back to PnL checker
           </Link>
         </header>
@@ -114,12 +127,9 @@ export function DemoPack() {
         {machine && !revealed ? (
           <ul className="grid w-full grid-cols-2 gap-2 text-left sm:grid-cols-4">
             {(["common", "uncommon", "rare", "epic"] as Tier[]).map((tier) => (
-              <li
-                key={tier}
-                className="rounded-xl border border-border bg-card/70 px-3 py-2"
-              >
-                <p className="text-xs font-medium text-foreground">{TIER_LABEL[tier]}</p>
-                <p className="text-sm tabular-nums text-[#E4C27A]">{formatOdds(machine.odds[tier])}</p>
+              <li key={tier} className="holo-shimmer rounded-xl border border-border bg-card/80 px-3 py-2">
+                <Badge className={`${rarityBadgeClass(tier)} mb-1`}>{TIER_LABEL[tier]}</Badge>
+                <p className="text-sm tabular-nums text-[#FFD36A]">{formatOdds(machine.odds[tier])}</p>
                 <p className="text-[11px] leading-4 text-muted-foreground">
                   {rangeLabel(machine.tierRanges[tier])}
                 </p>
@@ -128,47 +138,39 @@ export function DemoPack() {
           </ul>
         ) : null}
 
-        {ripping ? (
-          <div className="flex flex-col items-center gap-3 py-8">
-            {machine?.image ? (
-              <img
-                src={machine.image}
-                alt=""
-                className="h-44 w-auto animate-pulse object-contain sm:h-56"
-              />
-            ) : (
-              <div className="h-44 w-32 animate-pulse rounded-xl bg-muted sm:h-56" />
-            )}
-            <p className="text-sm text-muted-foreground">Ripping a live pack…</p>
-          </div>
-        ) : null}
+        {ripping ? <PackRipLoader label="Ripping a live pack…" /> : null}
 
         {revealed && result ? (
-          <section className="flex w-full flex-col items-center gap-4 text-center">
-            <p className="text-xs font-medium tracking-[0.18em] text-[#E4C27A] uppercase">
+          <section className="reveal-pop relative flex w-full flex-col items-center gap-4 text-center">
+            <Sparkles />
+            <Badge className={`${rarityBadgeClass(result.tier)} glow-pulse px-3 py-1 text-sm`}>
               {TIER_LABEL[result.tier]}
-            </p>
-            <img
-              src={result.card.image}
-              alt={result.card.name}
-              className="max-h-[28rem] w-full max-w-sm rounded-2xl border border-border bg-black/30 object-contain shadow-2xl"
-            />
+            </Badge>
+            <div className="holo-shimmer relative max-w-sm overflow-hidden rounded-2xl border border-white/20 bg-black/30 shadow-[0_0_40px_oklch(0.7_0.25_330/0.35)]">
+              <img
+                src={result.card.image}
+                alt={result.card.name}
+                className="max-h-[28rem] w-full object-contain"
+              />
+            </div>
             <div className="space-y-1">
               <h2 className="text-xl font-medium text-balance sm:text-2xl">{result.card.name}</h2>
               {result.card.grade ? (
                 <p className="text-sm text-muted-foreground">{result.card.grade}</p>
               ) : null}
-              <p className="text-2xl tabular-nums text-[#E4C27A]">
-                {formatUsd(result.card.insuredValue)}
+              <p className="text-3xl tabular-nums text-[#FFD36A]">
+                <AnimatedUsd micros={Math.round(result.card.insuredValue * 1_000_000)} />
               </p>
-              <p className="text-xs text-muted-foreground">Insured value · official Collector Crypt inventory</p>
+              <p className="text-xs text-muted-foreground">
+                Insured value · official Collector Crypt inventory
+              </p>
             </div>
 
             <a
               href={BLOCKRIPS_REF}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-2 inline-flex h-14 w-full items-center justify-center rounded-xl bg-primary px-6 text-lg font-medium text-primary-foreground shadow-[0_0_40px_oklch(0.86_0.09_90/0.25)] transition hover:bg-primary/80"
+              className="btn-gacha mt-2 inline-flex h-16 w-full items-center justify-center rounded-xl px-6 text-xl"
             >
               Play for real on BlockRips
             </a>
@@ -187,9 +189,9 @@ export function DemoPack() {
             type="button"
             onClick={rip}
             disabled={!machine || ripping}
-            className="h-16 w-full max-w-md text-xl font-medium sm:h-20 sm:text-2xl"
+            className="btn-gacha h-20 w-full max-w-md text-2xl sm:h-24 sm:text-3xl"
           >
-            Rip Demo Pack
+            Gacha!
           </Button>
         ) : null}
 
@@ -202,7 +204,7 @@ export function DemoPack() {
         {!revealed ? (
           <p className="max-w-md text-center text-xs leading-5 text-muted-foreground">
             Odds, values, names, and images come from the live Collector Crypt gacha API for this
-            pack. After the reveal you can open a real pack on BlockRips.
+            pack. After the reveal, play for real on BlockRips.
           </p>
         ) : null}
       </main>

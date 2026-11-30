@@ -5,6 +5,7 @@ import Link from "next/link"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ExternalLink } from "lucide-react"
 import { GitHubHeaderLink } from "@/components/site-links"
+import { AnimatedUsd, ConfettiBurst, PackRipLoader, rarityBadgeClass } from "@/components/fx"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -83,6 +84,7 @@ export function Dashboard() {
   const [query, setQuery] = useState("")
   const [showRefunded, setShowRefunded] = useState(false)
   const [page, setPage] = useState(0)
+  const [celebrate, setCelebrate] = useState(0)
 
   const invalidInitial = initial.length > 0 && !requested
   const error =
@@ -94,6 +96,11 @@ export function Dashboard() {
         : null)
   const loading = Boolean(requested) && report?.wallet !== requested && !error
   const ready = Boolean(report && report.wallet === requested && !error)
+
+  useEffect(() => {
+    if (!ready || !report) return
+    setCelebrate((count) => count + 1)
+  }, [ready, report?.wallet])
 
   useEffect(() => {
     if (!requested) return
@@ -190,20 +197,20 @@ export function Dashboard() {
   const zones = Array.from(new Set([DEFAULT_TIME_ZONE, deviceZone]))
 
   return (
-    <div className="relative min-h-full">
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,oklch(0.45_0.08_90/0.22),transparent_60%)]" />
+    <div className="relative min-h-full overflow-hidden">
+      {celebrate > 0 ? <ConfettiBurst fire={celebrate > 0} key={celebrate} /> : null}
       <main className="relative mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6 sm:py-12">
         <header className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs font-medium tracking-[0.18em] text-[#E4C27A] uppercase">
               Solana · read only
             </p>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               <Link
                 href="/demo"
-                className="text-sm text-[#E4C27A] underline-offset-4 hover:underline"
+                className="btn-gacha inline-flex h-11 items-center justify-center rounded-xl px-4 text-sm"
               >
-                Rip a $1000 demo pack
+                Rip $1000 Demo Pack
               </Link>
               <GitHubHeaderLink />
             </div>
@@ -240,18 +247,22 @@ export function Dashboard() {
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck={false}
-                className="h-11 flex-1 font-mono text-sm"
+                className="h-14 flex-1 font-mono text-sm"
               />
-              <Button type="submit" className="h-11 sm:w-36" disabled={loading}>
-                {loading ? "Loading…" : "Show PnL"}
+              <Button
+                type="submit"
+                className="btn-gacha h-14 min-w-44 text-base sm:text-lg"
+                disabled={loading}
+              >
+                {loading ? "Opening…" : "Show PnL"}
               </Button>
             </form>
             <button
               type="button"
-              className="mt-3 text-left font-mono text-xs text-[#E4C27A] hover:underline"
+              className="btn-gacha-secondary mt-3 inline-flex h-10 items-center rounded-xl px-4 text-sm"
               onClick={() => loadAddress(EXAMPLE_WALLET)}
             >
-              Example {EXAMPLE_WALLET}
+              Try example wallet
             </button>
           </CardContent>
         </Card>
@@ -301,7 +312,8 @@ export function Dashboard() {
             <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
               <Stat
                 label="Net PnL"
-                value={formatUsd(summary.netMicros, true)}
+                micros={summary.netMicros}
+                signed
                 toneClass={tone(summary.netMicros)}
                 testId="summary-net"
                 detail={
@@ -313,13 +325,13 @@ export function Dashboard() {
               />
               <Stat
                 label="Total spent"
-                value={formatUsd(summary.spentMicros)}
+                micros={summary.spentMicros}
                 testId="summary-spent"
                 detail={spentDetail(summary, report)}
               />
               <Stat
                 label="Total returned"
-                value={formatUsd(summary.returnedMicros)}
+                micros={summary.returnedMicros}
                 testId="summary-returned"
                 detail={returnedDetail(summary, report)}
               />
@@ -335,14 +347,18 @@ export function Dashboard() {
               />
               <Stat
                 label="Best day"
-                value={summary.best ? formatUsd(summary.best.pnlMicros, true) : "Unavailable"}
+                micros={summary.best?.pnlMicros ?? null}
+                signed
+                value={summary.best ? undefined : "Unavailable"}
                 toneClass={tone(summary.best?.pnlMicros ?? null)}
                 testId="summary-best"
                 detail={summary.best?.label ?? "No scored day yet"}
               />
               <Stat
                 label="Worst day"
-                value={summary.worst ? formatUsd(summary.worst.pnlMicros, true) : "Unavailable"}
+                micros={summary.worst?.pnlMicros ?? null}
+                signed
+                value={summary.worst ? undefined : "Unavailable"}
                 toneClass={tone(summary.worst?.pnlMicros ?? null)}
                 testId="summary-worst"
                 detail={summary.worst?.label ?? "No scored day yet"}
@@ -624,27 +640,31 @@ function returnedDetail(
 function Stat({
   label,
   value,
+  micros,
+  signed = false,
   detail,
   toneClass,
   testId,
   display = false,
 }: {
   label: string
-  value: string
+  value?: string
+  micros?: number | null
+  signed?: boolean
   detail: string
   toneClass?: string
   testId: string
   display?: boolean
 }) {
   return (
-    <Card>
+    <Card className="holo-shimmer">
       <CardHeader>
         <CardDescription>{label}</CardDescription>
         <CardTitle
           data-testid={testId}
           className={`text-2xl tabular-nums ${display ? "font-display text-3xl" : ""} ${toneClass ?? ""}`}
         >
-          {value}
+          {value ?? <AnimatedUsd micros={micros ?? null} signed={signed} />}
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -656,18 +676,21 @@ function Stat({
 
 function LoadingState() {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-busy="true" aria-live="polite">
-      {Array.from({ length: 6 }, (_, index) => (
-        <Card key={index}>
-          <CardHeader>
-            <Skeleton className="h-3 w-20" />
-            <Skeleton className="h-8 w-32" />
-          </CardHeader>
-          <CardContent>
-            <Skeleton className="h-3 w-full" />
-          </CardContent>
-        </Card>
-      ))}
+    <div className="flex flex-col gap-5" aria-busy="true" aria-live="polite">
+      <PackRipLoader label="Ripping pack history…" />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {Array.from({ length: 6 }, (_, index) => (
+          <Card key={index} className="holo-shimmer">
+            <CardHeader>
+              <Skeleton className="h-3 w-20" />
+              <Skeleton className="h-8 w-32" />
+            </CardHeader>
+            <CardContent>
+              <Skeleton className="h-3 w-full" />
+            </CardContent>
+          </Card>
+        ))}
+      </div>
     </div>
   )
 }
@@ -687,7 +710,7 @@ function TransactionRow({
         {formatInstant(transaction.at, timeZone)}
       </td>
       <td className="py-3 pr-3">
-        <Badge variant={transaction.counted ? "secondary" : "outline"}>{kindLabel(transaction.kind)}</Badge>
+        <Badge className={`${rarityBadgeClass(transaction.kind)} glow-pulse`}>{kindLabel(transaction.kind)}</Badge>
       </td>
       <td className="py-3 pr-3">
         <p className="max-w-xs">{transaction.title}</p>
@@ -720,7 +743,7 @@ function TransactionCard({
     <article className="rounded-xl border border-white/10 p-3">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <Badge variant={transaction.counted ? "secondary" : "outline"}>{kindLabel(transaction.kind)}</Badge>
+          <Badge className={`${rarityBadgeClass(transaction.kind)} glow-pulse`}>{kindLabel(transaction.kind)}</Badge>
           <p className="mt-2 text-sm">{transaction.title}</p>
           <p className="text-xs text-muted-foreground">
             {formatInstant(transaction.at, timeZone)}
