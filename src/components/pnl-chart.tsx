@@ -11,7 +11,6 @@ import {
   XAxis,
   YAxis,
 } from "recharts"
-import { usePrefersReducedMotion } from "@/components/fx"
 import { formatAxisUsd, formatUsd } from "@/lib/money"
 import type { SeriesPoint } from "@/lib/series"
 
@@ -41,10 +40,18 @@ type CandleProps = {
   y?: number | null
   width?: number
   height?: number
+  stackedBarStart?: number
   payload?: ChartRow
 }
 
-function PnlCandle({ x = 0, y = 0, width = 0, height = 0, payload }: CandleProps) {
+function PnlCandle({
+  x = 0,
+  y = 0,
+  width = 0,
+  height = 0,
+  stackedBarStart,
+  payload,
+}: CandleProps) {
   if (
     !payload ||
     x == null ||
@@ -59,9 +66,16 @@ function PnlCandle({ x = 0, y = 0, width = 0, height = 0, payload }: CandleProps
   const pnl = payload.pnl
   const high = Number.isFinite(payload.high) ? payload.high : Math.max(0, pnl)
   const low = Number.isFinite(payload.low) ? payload.low : Math.min(0, pnl)
-  const zeroY = pnl >= 0 ? y + Math.max(height, 0) : y
+  const zeroY =
+    stackedBarStart != null && Number.isFinite(stackedBarStart)
+      ? stackedBarStart
+      : pnl >= 0
+        ? y + Math.max(height, 0)
+        : y
+  const closePos = pnl === 0 ? zeroY : y
+  const bodySpan = Math.abs(zeroY - closePos)
   const span = Math.abs(pnl)
-  const pixelsPerUnit = span > 0 && height > 0 ? height / span : 0
+  const pixelsPerUnit = span > 0 && bodySpan > 0 ? bodySpan / span : 0
   const valueY = (value: number) => (pixelsPerUnit > 0 ? zeroY - value * pixelsPerUnit : zeroY)
 
   const openY = valueY(0)
@@ -158,7 +172,6 @@ function domain(values: number[]): [number, number] {
 }
 
 export function PnlChart({ points }: { points: SeriesPoint[] }) {
-  const reducedMotion = usePrefersReducedMotion()
   const rows: ChartRow[] = points.map((point) => ({
     key: point.key,
     label: point.label,
@@ -269,8 +282,7 @@ export function PnlChart({ points }: { points: SeriesPoint[] }) {
               dataKey="pnl"
               shape={(props) => <PnlCandle {...props} />}
               maxBarSize={crowded ? 11 : 16}
-              isAnimationActive={!reducedMotion}
-              animationDuration={500}
+              isAnimationActive={false}
               name="Period PnL"
             />
             <Area
@@ -282,8 +294,8 @@ export function PnlChart({ points }: { points: SeriesPoint[] }) {
               fill="url(#pnl-curve-fill)"
               dot={rows.length < 3}
               activeDot={{ r: 5, fill: CURVE, stroke: "#14081f", strokeWidth: 2 }}
-              isAnimationActive={!reducedMotion}
-              animationDuration={700}
+              isAnimationActive={false}
+              baseValue={0}
               name="Cumulative"
               style={{ filter: "url(#curve-glow)" }}
             />
